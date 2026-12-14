@@ -277,6 +277,107 @@ def me():
     return jsonify({"user": public_user(g.user)})
 
 
+# ---------------------------------------------------------------- bookings
+BOOKING_SELECT = (
+    "SELECT b.id, b.user_id, b.court_id, c.name AS court_name, b.play_date, "
+    "b.start_hour, b.hours, b.amount, b.status "
+    "FROM bookings b JOIN courts c ON c.id = b.court_id ")
+
+
+def validate_booking(court_id, play_date, start_hour, hours):
+    """Return a dict of field -> message (empty when everything is fine)."""
+    details = {}
+    if not is_int(court_id):
+        details["court_id"] = "court_id must be a whole number"
+    if not valid_date(play_date):
+        details["date"] = "date must be a real date as YYYY-MM-DD"
+    if not is_int(start_hour) or not 6 <= start_hour <= 21:
+        details["start_hour"] = "start_hour must be a whole number from 6 to 21"
+    if not is_int(hours) or not 1 <= hours <= 3:
+        details["hours"] = "hours must be a whole number from 1 to 3"
+    if not details:
+        message = pricing.check_slot(start_hour, hours)
+        if message:
+            details["slot"] = message
+    return details
+
+
+# AI-assisted (Claude), checked by me: the amount is always calculated on the server
+@app.route("/api/bookings", methods=["POST"])
+@login_required
+def create_booking():
+    data = json_body()
+    if data is None:
+        return err("Request body must be JSON", 400)
+    court_id, play_date = data.get("court_id"), data.get("date")
+    start_hour, hours = data.get("start_hour"), data.get("hours")
+    details = validate_booking(court_id, play_date, start_hour, hours)
+    if details:
+        return validation_error(details)
+    court = get_active_court(court_id)
+    if court is None:
+        return err("Court not found", 404)
+    amount = pricing.quote(court["price_per_hour"], play_date, start_hour, hours)["total"]
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")  # lock so two people cannot take the same slot
+    clash = conn.execute(
+        "SELECT 1 FROM bookings WHERE court_id = ? AND play_date = ? AND status = 'booked' "
+        "AND start_hour < ? AND start_hour + hours > ?",
+        (court_id, play_date, start_hour + hours, start_hour)).fetchone()
+    if clash:
+        conn.rollback()
+        return err("Slot already booked", 409)
+    cur = conn.execute(
+        "INSERT INTO bookings (user_id, court_id, play_date, start_hour, hours, amount, status) "
+        "VALUES (?, ?, ?, ?, ?, ?, 'booked')",
+        (g.user["id"], court_id, play_date, start_hour, hours, amount))
+    conn.commit()
+    row = conn.execute(BOOKING_SELECT + "WHERE b.id = ?", (cur.lastrowid,)).fetchone()
+    return jsonify(dict(row)), 201
+
+
+@app.route("/api/bookings/mine")
+@login_required
+def my_bookings():
+    rows = db().execute(
+        BOOKING_SELECT + "WHERE b.user_id = ? ORDER BY b.play_date, b.start_hour, b.id",
+        (g.user["id"],)).fetchall()
+    bookings = [dict(r) for r in rows]
+    return jsonify({"count": len(bookings), "bookings": bookings})
+
+
+@app.route("/api/bookings/<int:booking_id>/cancel", methods=["POST"])
+@login_required
+def cancel_booking(booking_id):
+    conn = db()
+    row = conn.execute(BOOKING_SELECT + "WHERE b.id = ?", (booking_id,)).fetchone()
+    if row is None:
+        return err("Booking not found", 404)
+    if row["user_id"] != g.user["id"] and g.user["role"] != "staff":
+        return err("Not your booking", 403)
+    if row["status"] == "cancelled":
+        return err("Booking already cancelled", 409)
+    conn.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
+    conn.commit()
+    row = conn.execute(BOOKING_SELECT + "WHERE b.id = ?", (booking_id,)).fetchone()
+    return jsonify(dict(row))
+
+
+@app.route("/api/admin/bookings")
+@staff_required
+def admin_bookings():
+    play_date = request.args.get("date")
+    if not valid_date(play_date):
+        return validation_error({"date": "date is required as a real date, YYYY-MM-DD"})
+    rows = db().execute(
+        "SELECT b.id, b.user_id, u.name AS customer_name, b.court_id, c.name AS court_name, "
+        "b.play_date, b.start_hour, b.hours, b.amount, b.status "
+        "FROM bookings b JOIN courts c ON c.id = b.court_id JOIN users u ON u.id = b.user_id "
+        "WHERE b.play_date = ? ORDER BY b.court_id, b.start_hour", (play_date,)).fetchall()
+    bookings = [dict(r) for r in rows]
+    return jsonify({"date": play_date, "count": len(bookings), "bookings": bookings})
+
+
 # The live host (gunicorn) imports this file, so build the database here if it is missing
 if not os.path.exists(DATABASE_PATH):
     init_db()
