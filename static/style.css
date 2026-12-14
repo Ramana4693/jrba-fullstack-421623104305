@@ -1,0 +1,30 @@
+/* style.css - mobile first (works on a 390 px phone) */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: system-ui, Arial, sans-serif; background: #f2f5f3; color: #1b2a21; }
+header { background: #14532d; color: #fff; padding: 16px; }
+header h1 { margin: 0 0 4px; font-size: 1.3rem; }
+header p { margin: 0; font-size: 0.9rem; }
+main { max-width: 760px; margin: 0 auto; padding: 12px; }
+.card { background: #fff; border: 1px solid #dfe6e1; border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+h2 { margin: 0 0 10px; font-size: 1.1rem; }
+h3 { margin: 12px 0 6px; font-size: 1rem; }
+label { display: block; margin: 8px 0 4px; font-size: 0.9rem; }
+input, select { width: 100%; padding: 9px; font-size: 1rem; border: 1px solid #b9c4bd; border-radius: 6px; }
+button { padding: 9px 14px; font-size: 0.95rem; border: 0; border-radius: 6px; background: #14532d; color: #fff; cursor: pointer; margin-top: 10px; }
+button:disabled { cursor: not-allowed; }
+.row { display: grid; grid-template-columns: 1fr; gap: 4px; }
+@media (min-width: 600px) { .row { grid-template-columns: 2fr 1.2fr 1fr; gap: 12px; } }
+.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+@media (min-width: 600px) { .slots { grid-template-columns: repeat(8, 1fr); } }
+.slots button { margin: 0; padding: 9px 2px; background: #fff; color: #14532d; border: 1px solid #14532d; }
+.slots button.booked { background: #e5e7e6; color: #888; border-color: #ccc; text-decoration: line-through; }
+.slots button.selected { background: #f59e0b; border-color: #f59e0b; color: #1b2a21; }
+.quote { font-weight: 600; min-height: 1.4em; }
+#message { min-height: 1.4em; margin: 10px 0 0; }
+#message.error { color: #b91c1c; }
+#message.success { color: #166534; }
+ul { list-style: none; padding: 0; margin: 0; }
+#my-bookings li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e7ece9; font-size: 0.9rem; }
+#my-bookings li.cancelled { color: #777; }
+.cancel-btn { margin: 0; background: #fff; color: #b91c1c; border: 1px solid #b91c1c; }
