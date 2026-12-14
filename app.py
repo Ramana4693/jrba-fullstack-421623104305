@@ -378,6 +378,29 @@ def admin_bookings():
     return jsonify({"date": play_date, "count": len(bookings), "bookings": bookings})
 
 
+# ------------------------------------------------------------------- quote
+def int_arg(name):
+    """Read an integer query-string value, or None if it is missing or not a whole number."""
+    text = request.args.get(name, "")
+    return int(text) if re.fullmatch(r"-?[0-9]+", text) else None
+
+
+@app.route("/api/quote")
+def quote_endpoint():
+    court_id, start_hour, hours = int_arg("court_id"), int_arg("start_hour"), int_arg("hours")
+    play_date = request.args.get("date")
+    details = validate_booking(court_id, play_date, start_hour, hours)
+    if details:
+        return validation_error(details)
+    court = get_active_court(court_id)
+    if court is None:
+        return err("Court not found", 404)
+    result = pricing.quote(court["price_per_hour"], play_date, start_hour, hours)
+    return jsonify({"court_id": court_id, "date": play_date, "start_hour": start_hour,
+                    "hours": hours, "lines": result["lines"], "subtotal": result["subtotal"],
+                    "gst": result["gst"], "total": result["total"]})
+
+
 # The live host (gunicorn) imports this file, so build the database here if it is missing
 if not os.path.exists(DATABASE_PATH):
     init_db()
