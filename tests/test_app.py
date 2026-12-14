@@ -125,3 +125,16 @@ def test_admin_list_is_staff_only(client):
 def test_quote_endpoint_weekday_morning(client):
     data = client.get("/api/quote?court_id=4&date=2026-12-14&start_hour=7&hours=1").get_json()
     assert data["total"] == 472 and data["lines"] == [{"hour": 7, "rate": 400}]
+
+
+def test_peak_hours_start_at_18_00():
+    assert pricing.is_peak(18) is True
+    assert pricing.is_peak(17) is False
+    assert pricing.quote(400, "2026-12-14", 18, 1)["lines"][0]["rate"] == 500
+
+
+def test_quote_endpoint_matches_the_contract_example(client):
+    data = client.get("/api/quote?court_id=1&date=2026-12-12&start_hour=18&hours=2").get_json()
+    assert data == {"court_id": 1, "date": "2026-12-12", "start_hour": 18, "hours": 2,
+                    "lines": [{"hour": 18, "rate": 1600}, {"hour": 19, "rate": 1600}],
+                    "subtotal": 3200, "gst": 576, "total": 3776}
