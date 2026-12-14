@@ -148,3 +148,9 @@ def test_nine_pm_slot_can_be_booked_but_not_past_closing(client):
     assert data["total"] == 590
     late = client.get("/api/quote?court_id=3&date=2026-12-14&start_hour=20&hours=3")
     assert late.status_code == 400 and late.get_json()["details"] == {"slot": "Arena closes at 22:00"}
+
+
+def test_gst_rounds_half_rupee_up():
+    result = pricing.quote(300, "2026-12-14", 19, 1)      # Cricket Net, Monday 7 PM
+    assert (result["subtotal"], result["gst"], result["total"]) == (375, 68, 443)
+    assert pricing.quote(400, "2026-12-14", 17, 2)["total"] == 1062
