@@ -178,6 +178,105 @@ def court_slots(court_id):
     return jsonify({"court_id": court_id, "date": play_date, "slots": slots})
 
 
+# ------------------------------------------------------------------- login
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def public_user(row):
+    return {"id": row["id"], "name": row["name"], "email": row["email"], "role": row["role"]}
+
+
+def login_required(view):
+    """401 unless a valid user is stored in the session cookie."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        user_id = session.get("user_id")
+        user = None
+        if user_id is not None:
+            user = db().execute("SELECT id, name, email, role FROM users WHERE id = ?",
+                                (user_id,)).fetchone()
+        if user is None:
+            return err("Login required", 401)
+        g.user = user
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def staff_required(view):
+    """401 if not logged in, 403 if logged in as a customer."""
+    @login_required
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if g.user["role"] != "staff":
+            return err("Staff only", 403)
+        return view(*args, **kwargs)
+    return wrapper
+
+
+# AI-assisted (Claude), checked by me: server-side validation of every register field
+@app.route("/api/auth/register", methods=["POST"])
+def register():
+    data = json_body()
+    if data is None:
+        return err("Request body must be JSON", 400)
+    name, email, password = data.get("name"), data.get("email"), data.get("password")
+    name = name.strip() if isinstance(name, str) else ""
+    email = email.strip().lower() if isinstance(email, str) else ""
+    details = {}
+    if not 2 <= len(name) <= 60:
+        details["name"] = "name must be 2 to 60 characters"
+    if not EMAIL_RE.match(email) or len(email) > 254:
+        details["email"] = "email must be a valid email address"
+    if (not isinstance(password, str) or len(password) < 8
+            or not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password)):
+        details["password"] = "password must be 8+ characters with a letter and a digit"
+    if details:
+        return validation_error(details)
+    conn = db()
+    try:
+        # the role is always 'customer' - any "role" sent by the browser is ignored
+        cur = conn.execute(
+            "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'customer')",
+            (name, email, generate_password_hash(password)))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        return err("Email already registered", 409)
+    session.clear()
+    session["user_id"] = cur.lastrowid
+    user = conn.execute("SELECT id, name, email, role FROM users WHERE id = ?",
+                        (cur.lastrowid,)).fetchone()
+    return jsonify({"user": public_user(user)}), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = json_body()
+    if data is None:
+        return err("Request body must be JSON", 400)
+    email, password = data.get("email"), data.get("password")
+    if not isinstance(email, str) or not isinstance(password, str):
+        return validation_error({"email": "email and password are required"})
+    row = db().execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
+    # same message and status for a wrong email and a wrong password
+    if row is None or not check_password_hash(row["password_hash"], password):
+        return err("Invalid email or password", 401)
+    session.clear()
+    session["user_id"] = row["id"]
+    return jsonify({"user": public_user(row)})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return jsonify({"status": "logged out"})
+
+
+@app.route("/api/auth/me")
+@login_required
+def me():
+    return jsonify({"user": public_user(g.user)})
+
+
 # The live host (gunicorn) imports this file, so build the database here if it is missing
 if not os.path.exists(DATABASE_PATH):
     init_db()
