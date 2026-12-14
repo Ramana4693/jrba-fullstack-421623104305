@@ -15,15 +15,20 @@ import pricing
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # --- settings ---
+APP_ENV = os.environ.get("APP_ENV", "development")
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-secret")
 DATABASE_PATH = os.environ.get("DATABASE_PATH", "arena.db")
-APP_ENV = "development"
-SECRET_KEY = "dev-only-secret"
+
+# Production must never run with the well-known default secret
+if APP_ENV == "production" and (not os.environ.get("SECRET_KEY") or SECRET_KEY == "dev-only-secret"):
+    raise RuntimeError("SECRET_KEY must be set in production")
 # --- end settings ---
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config["SECRET_KEY"] = SECRET_KEY
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = APP_ENV == "production"  # cookie only over https
 
 # Test accounts only - real hashes are written into the database by init_db()
 SEED_PASSWORDS = {
