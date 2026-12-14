@@ -22,3 +22,10 @@ test("buildQuoteUrl uses the contract names court_id, date, start_hour, hours", 
     q.buildQuoteUrl(1, "2026-12-12", 18, 2),
     "/api/quote?court_id=1&date=2026-12-12&start_hour=18&hours=2");
 });
+
+test("quoteSummary reads the total field from the API response", () => {
+  const quote = { subtotal: 3200, gst: 576, total: 3776, lines: [{}, {}] };
+  assert.strictEqual(q.quoteSummary(quote), "2 hours: ₹3,200 + GST ₹576 = ₹3,776");
+  assert.strictEqual(q.quoteSummary({ subtotal: 375, gst: 68, total: 443, lines: [{}] }),
+    "1 hour: ₹375 + GST ₹68 = ₹443");
+});
