@@ -138,3 +138,13 @@ def test_quote_endpoint_matches_the_contract_example(client):
     assert data == {"court_id": 1, "date": "2026-12-12", "start_hour": 18, "hours": 2,
                     "lines": [{"hour": 18, "rate": 1600}, {"hour": 19, "rate": 1600}],
                     "subtotal": 3200, "gst": 576, "total": 3776}
+
+
+def test_nine_pm_slot_can_be_booked_but_not_past_closing(client):
+    assert pricing.check_slot(21, 1) is None
+    assert pricing.check_slot(19, 3) is None
+    assert pricing.check_slot(20, 3) == "Arena closes at 22:00"
+    data = client.get("/api/quote?court_id=4&date=2026-12-15&start_hour=21&hours=1").get_json()
+    assert data["total"] == 590
+    late = client.get("/api/quote?court_id=3&date=2026-12-14&start_hour=20&hours=3")
+    assert late.status_code == 400 and late.get_json()["details"] == {"slot": "Arena closes at 22:00"}
