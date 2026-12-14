@@ -1,6 +1,6 @@
 # Aadukalam Sports Arena – court booking app
 
-**Live app:** https://REPLACE-WITH-YOUR-RENDER-LINK.onrender.com
+**Live app:** https://jrba-fullstack-421623104305.onrender.com
 (free hosting sleeps after ~15 minutes – the first visit can take about a minute; test bookings disappear when it restarts)
 
 Customers register, log in, pick a court and a date, see free hours, get a price quote and book or cancel.
