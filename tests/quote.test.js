@@ -29,3 +29,8 @@ test("quoteSummary reads the total field from the API response", () => {
   assert.strictEqual(q.quoteSummary({ subtotal: 375, gst: 68, total: 443, lines: [{}] }),
     "1 hour: ₹375 + GST ₹68 = ₹443");
 });
+
+test("todayISO gives the date in India (IST), not the UTC date", () => {
+  assert.strictEqual(q.todayISO(new Date("2026-12-12T20:00:00Z")), "2026-12-13"); // 1:30 AM IST
+  assert.strictEqual(q.todayISO(new Date("2026-12-12T10:00:00Z")), "2026-12-12");
+});

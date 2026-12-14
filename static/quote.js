@@ -4,7 +4,8 @@
 function todayISO(now) {
   // Today's date in India as YYYY-MM-DD - the default value of the date box
   now = now || new Date();
-  return now.toISOString().slice(0, 10);
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // India is UTC+5:30, whatever the device timezone
+  return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 function slotLabel(hour) {
